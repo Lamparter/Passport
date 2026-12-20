@@ -1,9 +1,31 @@
-# Hack Club Passport
+# HCA Passport
 
-A digital passport that proves, at the door of a Hack Club event, that someone is an
-identity-verified Hack Clubber. A first-time visitor sees the passport open slowly and is
-carried straight into Hack Club sign-in (there is no button; tapping the passport skips the
-wait). On return, the passport folds open to a verdict that reads from across the room:
+HCA Passport ([passport.lamparter.dev](https://passport.lamparter.dev)) is a digital passport-styled website that lets you prove your identity as a teen aged 13-18 via [Hack Club Auth](https://auth.hackclub.com)'s API.
+The purpose of the website is for in-person events, usually satellite events, where Hack Clubbers may be required to bring ID to prove they are who they say they are; rather than bringing in a physical form of ID, they can instead present their HCA passport to prove their age.
+
+## Setup
+
+The app is very simple: it is a SvelteKit/TypeScript web app that deploys easily to Vercel.
+It lacks a database as the entire session is an encrypted cookie holding a snapshot of the identity.
+The HCA auth token is used once at sign-in and never stored on-device.
+
+1. Create an OAuth app on [auth.hackclub.com](https://auth.hackclub.com/developer/apps) with `http://localhost:5173/auth/callback` as the redirect URI.
+2. Create `.env` from `.env.example` and populate `HCA_CLIENT_ID` and `HCA_CLIENT_SECRET` with the vars from HCA, as well as setting `SESSION_SECRET` to a random base64 string.
+3. Run `npm install` to install the required dependencies.
+4. Run `npm run dev` to start the dev server and see the website come to life!
+
+If the dev server port isn't 5173, update its corresponding redirect URI on [auth.hackclub.com](https://auth.hackclub.com/developer/apps) so auth works.
+
+> [!NOTE]
+> Unverified apps on HCA only receive basic information (excluding country + age and a few other bits), so the 'Nationality' and 'Age' fields do not show accurate information unless the HCA app is considered trusted.
+
+If `HCA_CLIENT_ID` is unset, you'll see 'demo mode' in the footer alongside links to each demo (`/auth/demo?as=verified|adult|rejected`) which show the appropriate passport state with a fake identity.
+This will never show in production unless you were to set `DEMO=1` in `.env`, which only a silly person such as myself might do.
+
+## Security features
+
+Like any good passport, HCA Passport has security features built-in to prevent tampering (although this is unecessary in practice it's still a cool thing to have lol).
+The table below describes what the passport looks like depending on the age verification state.
 
 | State | Colour / shape | Meaning |
 | --- | --- | --- |
@@ -11,51 +33,14 @@ wait). On return, the passport folds open to a verdict that reads from across th
 | **Verified 18+** | amber, "18+" diamond | IDV-verified but over 18. Must make themselves known to staff. |
 | **Not verified** | red stripes, cross in an octagon | Must present another accepted form of ID. |
 
-Anti-spoofing: the verdict page has a ticking clock and a moving light sweep (a screenshot
-has neither), plus a QR code staff can scan to see the same verdict on their own phone. QR
-links are encrypted, expire after 90 seconds, and are kept short so the code is coarse and
-easy to scan.
-
-## Stack
-
-SvelteKit + TypeScript, deployed to Vercel. No database: the session is an encrypted
-(JWE) cookie holding a snapshot of the identity, valid for 12 hours. The Hack Club access
-token is used once at sign-in and never stored.
-
-## Setup
-
-1. Create an OAuth app at <https://auth.hackclub.com/developer/apps> with redirect URIs
-   `https://passport.lamparter.dev/auth/callback` and `http://localhost:5173/auth/callback`.
-2. Copy `.env.example` to `.env` and fill in `HCA_CLIENT_ID`, `HCA_CLIENT_SECRET` and a
-   random `SESSION_SECRET`. Set the same variables in the Vercel project.
-3. `npm install`, then `npm run dev`.
-
-Hack Club only redirects back to a registered URI, so the dev server must run on the port you
-registered (`5173`). If that port is busy Vite silently picks `5174` and sign-in fails.
-
-Until `HCA_CLIENT_ID` is set, the footer shows "Demo" links (`/auth/demo?as=verified|adult|rejected`)
-that open each passport state with a fake identity. Once an OAuth app is configured they are
-hidden; set `DEMO=1` to bring them back for design work (this also turns off the automatic
-redirect; the "intro" link previews the opening). They never exist in production.
-
-### Scopes
-
-Community apps only receive name, Slack ID and verification status, so by default the
-passport shows "Age: 13–18 · verified" (from `ysws_eligible`), the Slack avatar as the
-photo, and "Hack Clubber" as nationality. If Hack Club HQ promotes the app to
-`hq_official`, set `HCA_SCOPES="openid profile email name slack_id verification_status basic_info address"`
-and the passport shows the real date of birth, age and country instead.
-
-The photo is loaded from [Cachet](https://cachet.dunkirk.sh) by Slack ID, as the Hack Club
-Auth docs suggest; there is no picture claim in Hack Club Auth itself.
+The passport page also features a ticking clock and a shimmer effect (which of course would not show up in a screenshot) and a QR code that event staff can scan to see information about the Hack Clubber which refreshes every 90 seconds.
+The QR code is encrypted so information cannot be injected into it.
 
 ## Design
 
-The layout borrows from real travel documents (UK, Canadian, US, Australian): a foil-blocked
-jacket with the biometric symbol, a data page with numbered bilingual labels, monospaced
-values, a ghost portrait and a machine-readable zone, and an "official observations" page
-that carries the verdict as an entry-clearance label. The jacket is Hack Club red taken down
-to a passport burgundy, with gold foil and the ICAO biometric symbol.
+The design of the passport itself is based on real travel documents from the US, UK, Canada and Australia!
+The shell is a burgundy-esque colour with a gold-leaf print that reads 'Hack Club / Passport / Passeport · Pasaporte' with a biometric passport logo, as well as the [Orpheus waving flag](https://github.com/hackclub/site/blob/2034d5e870e2aa58a243d16b8e5f7da2427e5162/public/assets/hero_sticker3.webp) sticker as the national emblem.
+The main passport page features numbered bilingual labels, monospaced values, a grayscale* passport photo, a machine-readable code, an 'official observations' page that announces the verdict clearly with both large text and a bold colour.
 
 - **Type:** serif throughout. Zarathustra (Hack Club's display serif, from `hackclub/site`)
   for the jacket, titles and verdict; Libre Caslon Text for small print; B612 Mono (standing
@@ -68,4 +53,9 @@ to a passport burgundy, with gold foil and the ICAO biometric symbol.
 - **Security print:** the guilloche waves and rosettes are generated as SVG in
   `src/lib/guilloche.ts`.
 
-Hack Club Passport is an unofficial companion to Hack Club Identity Vault.
+---
+
+<a href="https://rail.hackclub.com/station/project/47">
+  <img width="1920" height="1280" alt="HCA Passport" src="https://github.com/user-attachments/assets/921e95b3-dfac-4fb4-be66-c63707195a1c" />
+</a>
+
